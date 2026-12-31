@@ -1,0 +1,26 @@
+# 鍵・マシンごとの値
+.env
+.env.*
+!.env.example
+
+# 公開しない情報を書く、Claude Code 用のファイル
+CLAUDE.local.md
+
+# 音楽のファイル（リポジトリに入れない。AGENTS.md の「守ること」）
+*.mp3
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.opus
+*.wma
+*.wav
+
+# ビルドの途中のファイル
+target/
+node_modules/
+dist/
+
+# OS・エディタの作るファイル
+.DS_Store
+Thumbs.db
