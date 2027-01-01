@@ -23,7 +23,7 @@
 #       min / restore    窓を最小化する・戻す
 #       move <x> <y>     窓を動かす（画面の座標）
 #       winstate         窓が見えているか・最小化されているか・位置を出す
-#       second           同じ引数で 2 つめを起動し、すぐ終わるか（二重に起動しないか）を出す
+#       second           同じ引数で 2 つめを起動する。1 つめが終わり、2 つめが動くはず。後の手順は、2 つめを相手にする
 #       quit             アプリに、ふつうに終わらせる（窓の位置が書かれる）。これより後に eval / mouse は置けない
 #       note <文>        区切りの文を出す
 #   - プレイヤーの出来事は、OutDir の app.log に書かれる（アプリの --log）。
@@ -169,9 +169,19 @@ try {
       'winstate' { $r = New-Object W+RECT; [void][W]::GetWindowRect($h, [ref]$r); "winstate visible=$([W]::IsWindowVisible($h)) iconic=$([W]::IsIconic($h)) pos=$($r.L),$($r.T)" }
       'second'  {
         $second = Start-Process -FilePath $Exe -ArgumentList $argList -PassThru
-        $gone = $second.WaitForExit(8000)
-        "second instance exited=$gone"
-        if (-not $gone) { Stop-Process -Id $second.Id -Force }
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        $gone = $p.WaitForExit(15000)
+        "second instance: first exited=$gone after $($sw.ElapsedMilliseconds) ms"
+        if (-not $gone) {
+          $second.Refresh(); if (-not $second.HasExited) { Stop-Process -Id $second.Id -Force }
+          "second instance: stopped the second"
+        } else {
+          $p = $second; $ws.Dispose(); $ws = $null; $h = [IntPtr]::Zero
+          while ($sw.ElapsedMilliseconds -lt 30000) { $h = [W]::Find([uint32]$p.Id); if ($h -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 10 }
+          "second instance: window visible=$($h -ne [IntPtr]::Zero) after $($sw.ElapsedMilliseconds) ms"
+          $ws = CdpConnect $mainUrl 60
+          if (-not $ws) { throw 'second instance: CDP target not found' }
+        }
       }
       'quit'    {
         try { [void](CdpCall $ws 'Runtime.evaluate' @{ expression = "window.__TAURI__.core.invoke('quit_app'); 'sent'"; returnByValue = $true }) } catch { }

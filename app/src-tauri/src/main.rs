@@ -1,13 +1,15 @@
 // MiniGroove: 決まったジャンルの YouTube のプレイリストを、小さい窓の中の公式の埋め込みプレイヤーで鳴らす。
 //
 // Rust の側がすること: 枠の無い窓、タスクトレイ、窓を隠す・出すときの知らせ、リンクを既定のブラウザで開く、
-// 窓の位置を覚える、二重に起動しない、YouTube のアカウントの窓（ログイン・ログアウト）。
+// 窓の位置を覚える、二重に動かさない（新しく開いた方が、前から動いている方を終わらせる）、
+// YouTube のアカウントの窓（ログイン・ログアウト）。
 // 画面（app/ui）がすること: プレイヤー、ジャンルの切り替えと設定、シャッフル・繰り返し・音量。
 //
 // 引数（開発のときだけ使う）:
 //   --log <ファイル>    プレイヤーの出来事を書くファイル。動きを確かめるための物で、画面には出さない
 //   --profile <名前>    設定の置き場を、ふだんとは別にする（アプリの ID の後ろに名前を付ける）。
 //                       利用者の設定・ジャンル・窓の位置に触れずに、動いているふだんの MiniGroove の横で試せる
+//                       （名前の違う物どうしは、互いを終わらせない）
 
 // リリース版では、コンソールのウィンドウを出さない。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -197,6 +199,90 @@ fn show_main_window(app: &AppHandle) {
     }
 }
 
+/// 二重に動かさない。新しく開いた方が、前から動いている方に「終わって」と頼み、終わるのを待ってから起動する
+/// （新しい exe を置いて開けば、新しい版に替わる）。
+///
+/// Windows の名前付きの物を 2 つ使う。名前にはアプリの ID（--profile の名前を含む）を入れるので、
+/// 置き場の違う物どうしは、互いを終わらせない。
+///   - ミューテックス: 動いている間、持っている。持てなければ、ほかの MiniGroove が動いている
+///   - イベント: 「終わって」の頼み。動いている方は、これを待っていて、来たら Quit と同じ終わり方をする
+/// 無理に止める（プロセスを殺す）ことはしない。
+#[cfg(windows)]
+mod instance {
+    use std::time::Duration;
+
+    use tauri::{AppHandle, Manager};
+    use windows::core::HSTRING;
+    use windows::Win32::Foundation::{HANDLE, WAIT_ABANDONED, WAIT_EVENT, WAIT_OBJECT_0};
+    use windows::Win32::System::Threading::{CreateEventW, CreateMutexW, ResetEvent, SetEvent, WaitForSingleObject, INFINITE};
+    use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONWARNING, MB_OK};
+
+    /// 「終わって」の頼みを待つためのイベント（ハンドルの値。スレッドへ渡せるように、数で持つ）。
+    pub struct QuitRequest(isize);
+
+    fn owned(wait: WAIT_EVENT) -> bool {
+        // WAIT_ABANDONED: 前に持っていた方が、手放さずに終わった。持てたことに変わりはない。
+        wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED
+    }
+
+    /// 起動してよくなるまで待つ。前から動いている方があれば、終わらせる。
+    /// Err は、前の方が終わらなかった（起動をやめる）。Ok(None) は、名前付きの物を作れなかった（見張らずに起動する）。
+    pub fn acquire(identifier: &str) -> Result<Option<QuitRequest>, ()> {
+        unsafe {
+            let Ok(mutex) = CreateMutexW(None, false, &HSTRING::from(format!("Local\\{identifier}-instance"))) else {
+                return Ok(None);
+            };
+            let Ok(quit) = CreateEventW(None, false, false, &HSTRING::from(format!("Local\\{identifier}-quit"))) else {
+                return Ok(None);
+            };
+            // ミューテックスは、このスレッド（終わるまで動くメインのスレッド）が持ち続ける。ハンドルは閉じない。
+            if !owned(WaitForSingleObject(mutex, 0)) {
+                // 前の方が終わるまで、頼み続ける（10 秒まで）。
+                let mut replaced = false;
+                for _ in 0..40 {
+                    let _ = SetEvent(quit);
+                    if owned(WaitForSingleObject(mutex, 250)) {
+                        replaced = true;
+                        break;
+                    }
+                }
+                if !replaced {
+                    MessageBoxW(
+                        None,
+                        &HSTRING::from("MiniGroove is already running and did not quit.\nQuit it from the tray icon, then start MiniGroove again."),
+                        &HSTRING::from("MiniGroove"),
+                        MB_OK | MB_ICONWARNING,
+                    );
+                    return Err(());
+                }
+                // 前の方の中のブラウザ（WebView2）が片付くのを、少し待つ。
+                std::thread::sleep(Duration::from_millis(600));
+            }
+            // 自分が出した頼みが残っていたら、消す（自分が終わってしまわないように）。
+            let _ = ResetEvent(quit);
+            Ok(Some(QuitRequest(quit.0 as isize)))
+        }
+    }
+
+    /// 「終わって」の頼みを待ち、来たら、タスクトレイの Quit と同じ終わり方をする。
+    pub fn watch(request: QuitRequest, app: AppHandle) {
+        std::thread::spawn(move || {
+            unsafe { WaitForSingleObject(HANDLE(request.0 as *mut core::ffi::c_void), INFINITE) };
+            app.state::<super::DebugLog>().write("quit: another MiniGroove was started");
+            app.exit(0);
+        });
+    }
+}
+
+#[cfg(not(windows))]
+mod instance {
+    pub struct QuitRequest;
+    pub fn acquire(_identifier: &str) -> Result<Option<QuitRequest>, ()> {
+        Ok(None)
+    }
+    pub fn watch(_request: QuitRequest, _app: tauri::AppHandle) {}
+}
+
 fn arg_value(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
 }
@@ -214,12 +300,12 @@ fn main() {
         }
     }
 
+    // 前から動いている MiniGroove があれば、終わらせてから起動する。終わらなければ、起動をやめる。
+    let Ok(quit_request) = instance::acquire(&context.config().identifier) else {
+        return;
+    };
+
     tauri::Builder::default()
-        // 二重に起動しない。2 つめはすぐ終わり、動いている方の窓を出す。
-        // 2 つめがタスクトレイのアイコンなどを作る前に終わるよう、最初に登録する。
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show_main_window(app);
-        }))
         // 窓の位置を覚える（大きさは変えられないので、位置だけ）。
         // アカウントの窓は覚えない（いつも画面のまんなかに出す）。
         .plugin(
@@ -230,7 +316,12 @@ fn main() {
         )
         .manage(DebugLog(Mutex::new(log)))
         .invoke_handler(tauri::generate_handler![debug_log, open_link, open_account, quit_app, set_tray_genres])
-        .setup(|app| {
+        .setup(move |app| {
+            // ほかの MiniGroove が開かれたら、終わる。
+            if let Some(request) = quit_request {
+                instance::watch(request, app.handle().clone());
+            }
+
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("MiniGroove")
                 .inner_size(640.0, 347.0)

@@ -8,9 +8,9 @@
 
 発端（2026-12-31、利用者）: 決まったジャンルの音楽を再生する Windows のアプリを作る。
 
-2026-12-31 に作った。アプリは `app/` にあり、第 2 段（デザインどおりの画面で、ジャンルを選んで鳴らす。歯車で、ジャンルを足す・直す・消す・並べ替える。窓の位置を覚える。二重に起動しない）までできている。同じ日に、質問に答える形で仕様を決めた（利用者）。質問と答え、調べた結果の全部は [docs/plans/archive/decide-spec.md](docs/plans/archive/decide-spec.md)。
+2026-12-31 に作った。アプリは `app/` にあり、第 2 段（デザインどおりの画面で、ジャンルを選んで鳴らす。歯車で、ジャンルを足す・直す・消す・並べ替える。窓の位置を覚える。二重に動かさない）までできている。同じ日に、質問に答える形で仕様を決めた（利用者）。質問と答え、調べた結果の全部は [docs/plans/archive/decide-spec.md](docs/plans/archive/decide-spec.md)。
 
-- **使い方:** 作業中の BGM。PC で作業している間、ずっと流しておく。使うのは利用者だけで、配らない（exe やインストーラを作って配らない）。
+- **使い方:** 作業中の BGM。PC で作業している間、ずっと流しておく。使うのは利用者だけで、配らない（exe やインストーラを配らない）。自分の PC には、インストーラで入れる（2027-01-01、利用者「インストールする形式にする」。下の「ビルド」）。
 - **音楽:** YouTube から。アプリの小さい窓の中の、公式の埋め込みプレイヤー（IFrame Player）で鳴らす。
 - **ジャンル:** 名前＋YouTube のプレイリスト（または動画・ライブ配信）の URL。利用者が足したり消したりできる。ジャンル名で検索して選ぶ形にはしない。見本として、ジャズ、アンビエント、クラシック、ボサノバ、カフェ音楽を入れておく。
 - **画面:** プレイヤーの見える小さい窓と、タスクトレイのアイコン。鳴っている間は窓を出しておく。窓を隠す・最小化すると、再生を止める（YouTube の決まり。下の「守ること」）。
@@ -43,7 +43,8 @@
 - 窓が見えなくなったら（隠す・最小化）、Rust の側が画面へ知らせ、画面が再生を止める。見えるようになったら、続きを鳴らす。
 - 設定（歯車）は、別の画面にしない。`main.js` の「設定」の所で、右の一覧と下の帯を作り変える。ジャンルの一覧を変えても、鳴っているジャンルの URL が変わらない限り、曲は止めない。
 - プレイヤーの上には、何も重ねない（見えない板も）。ポインタがプレイヤーの上にある間は、マウスの出来事が画面のコードに届かないことがあるので、ドラッグ（並べ替え・音量）は、「離した」が届かなくても終われる作りにしてある。
-- 窓の位置は `tauri-plugin-window-state` が覚える（位置だけ）。二重の起動は `tauri-plugin-single-instance` が防ぐ（2 つめはすぐ終わり、動いている方の窓を出す）。
+- 窓の位置は `tauri-plugin-window-state` が覚える（位置だけ）。
+- **二重に動かさない。動いているときに開くと、新しく開いた方が、前から動いている方を終わらせてから起動する**（2027-01-01、利用者。新しい exe を置いて開けば、新しい版に替わる。[docs/plans/replace-on-launch.md](docs/plans/replace-on-launch.md)）。`main.rs` の `instance`。Windows の名前付きのミューテックスとイベントで、前の方に「終わって」と頼む。前の方は、タスクトレイの Quit と同じ終わり方をする。無理に止めることはしない。10 秒待っても終わらなければ、新しい方は、わけを出して起動をやめる。この仕組みの無い前の版（2027-01-01 までの exe）には頼めない。
 - **アカウントの窓**（`main.rs` の `open_account`）: `https://www.youtube.com/account` を開く、ふつうの枠の窓。ログインしていなければ、YouTube が Google のログインのページへ送る。アプリは、入れた字にも Cookie にも触らない。窓のページからは、アプリの命令を呼べない（Tauri が、外のページからの呼び出しを断る）。窓が閉じると、Google のログイン・ログアウトのページを通っていたときだけ、画面へ知らせて、プレイヤーを作り直す。
 - **追跡防止を切ってある**（`main.rs` の `allow_embedded_cookies`。このアプリの WebView の置き場の中だけ）。既定のままだと、アプリの窓の中の YouTube の枠が youtube.com の Cookie を使えず、ログインしてもプレイヤーはログインしていないままになる（2027-01-01 に確かめた）。
 - アプリに `--profile <名前>` を付けると、設定の置き場（ジャンルの一覧・窓の位置・二重の起動の見張り）が、ふだんとは別になる。試すときに使う。
@@ -52,9 +53,9 @@
 
 - `app/scripts/drive.ps1` が、アプリを起動して画面を自動で操作する（Windows の側の PowerShell。使い方はファイルの先頭）。音は消して動く。アプリの窓だけを絵に撮れる。本物のマウスの出来事も送れる。
 - **`-AppArgs '--profile test'` を付けて動かす。** 付けないと、利用者の設定（ジャンルの一覧など）を書き換える。付ければ、利用者の MiniGroove が動いている横で試せる。試し終わったら、`%LOCALAPPDATA%` と `%APPDATA%` の `com.github.akiraak.minigroove.test` を消す。
-- 手順のファイル: `app/scripts/smoke.txt`（ジャンルの切り替え・音量・最小化・鳴らせないとき）、`settings.txt`（設定）、`restart.txt`（`settings.txt` の後に動かす。起動し直したときに残っているか、2 つめがすぐ終わるか）、`account.txt`（アカウントの窓。ログインはしない。目印の Cookie が YouTube の枠に届くかを見る）。
-- 試す exe は、`app/build.sh -NoInstall` で作った物（`%LOCALAPPDATA%\minigroove-dev\target\release\MiniGroove.exe`）を使う。「ダウンロード」の exe は、確かめてから置き換える。
-- 利用者の MiniGroove（「ダウンロード」の exe から動いている物）は止めない。止めるのは、自分が起動した物だけ。
+- 手順のファイル: `app/scripts/smoke.txt`（ジャンルの切り替え・音量・最小化・鳴らせないとき）、`settings.txt`（設定）、`restart.txt`（`settings.txt` の後に動かす。起動し直したときに残っているか、動いているときに 2 つめを開くと、1 つめが終わって 2 つめが動くか）、`account.txt`（アカウントの窓。ログインはしない。目印の Cookie が YouTube の枠に届くかを見る）。
+- 試す exe は、`app/build.sh -NoInstall` で作った物（`%LOCALAPPDATA%\minigroove-dev\target\release\MiniGroove.exe`）を使う。利用者の使う exe（インストール先か「ダウンロード」の物）は、確かめてから置き換える。
+- 利用者の MiniGroove（インストール先か「ダウンロード」の exe から動いている物）は止めない。止めるのは、自分が起動した物だけ。
 - アプリに `--log <ファイル>` を付けると、プレイヤーの出来事（準備ができた、どの動画が鳴り始めた、エラーの番号）がファイルに書かれる。
 - 利用者のアカウントでのログインは、エージェントは行わない。ログインが要ること（ログインできるか、広告が出なくなるか）は、利用者に頼む。
 - 自動では確かめられないこと（耳で聞く、タスクトレイを手で使う、本物のマウスでのドラッグ）は、利用者に頼む。確かめていないことは、確かめていないと書く。
@@ -62,18 +63,27 @@
 ## ビルド
 
 - ビルドは、WSL から `app/build.sh` を動かす。組んで、利用者の「ダウンロード」フォルダに `MiniGroove.exe` を置く（2026-12-31、利用者。エクスプローラーからすぐ開けるように。MiniTone と同じ）。同じ名前の前の exe は置き換える。
-  - `app/build.sh -NoInstall`: 組むだけ（「ダウンロード」には置かない。試すときに使う）。できた exe は `%LOCALAPPDATA%\minigroove-dev\target\release\MiniGroove.exe`
+  - **インストールしてある PC では、「ダウンロード」ではなく、インストール先の `MiniGroove.exe` を置き換える**（2027-01-01。スタートメニューから開くと、新しい版になる。インストール先は、レジストリの `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\MiniGroove` から読む）。
+  - `app/build.sh -NoInstall`: 組むだけ（どこにも置かない。試すときに使う）。できた exe は `%LOCALAPPDATA%\minigroove-dev\target\release\MiniGroove.exe`
   - `app/build.sh -Local`: 速い PC に頼む設定があっても、この PC で組む
 - **速い PC に頼める**（[docs/plans/archive/remote-build.md](docs/plans/archive/remote-build.md)）。頼む先と、運ぶ道具の場所は、PC ごとの値から読む: 環境変数か、リポジトリの直下の `.env`（git に入れない）の `MINIGROOVE_BUILD_HOST` と `MINIGROOVE_BUILD_TOOL`。どちらかが無ければ、この PC で組む。PC の名前と道具の場所は、リポジトリに書かない（`CLAUDE.local.md` に書く）。
   - 頼む先に入れないときは、わけを出して止まる（黙ってこの PC で組まない）。この PC で組むなら `-Local`。
-  - 頼む先では `--locked` で組む。依存を変えた後（`Cargo.toml` を直した後）は、いちど `-Local` で組んで `Cargo.lock` を直す。
-  - 頼む先では、組むだけ。頼む先のクローン、動いているアプリ、「ダウンロード」には触らない。
-  - 頼む先に増える物: WSL の `~/.cache/minigroove-build/<頼んだ PC>/`、Windows の `%LOCALAPPDATA%\minigroove-dev\target-remote\<頼んだ PC>`（約 1.2 GB）。要らなくなったら、手で消す。
+  - 頼む先では `--locked` で組む。頼む前に、`build.sh` が、この PC で `Cargo.lock` を `Cargo.toml` に合わせて直す（組まない。数秒）。依存を変えた後も、そのまま頼める（2027-01-01。前は、いちど `-Local` で組んでいた。6 分半かかった）。
+  - **速い PC を、なるべく使う**（2027-01-01、利用者「ほかのプロジェクトを参考にして、積極的に使う」）。組むことと、インストーラにまとめることは、頼む。この PC で行うのは、`Cargo.lock` を直す・exe やインストーラを置く・動きを確かめる、だけ。
+  - 頼む先では、組むことと、インストーラにまとめることだけ。頼む先のクローン、動いているアプリ、「ダウンロード」には触らない。
+  - 頼む先に増える物: WSL の `~/.cache/minigroove-build/<頼んだ PC>/`、Windows の `%LOCALAPPDATA%\minigroove-dev\target-remote\<頼んだ PC>`（約 1.2 GB）、インストーラにまとめる道具の `%LOCALAPPDATA%\minigroove-dev\tools`（Tauri の CLI）と `%LOCALAPPDATA%\tauri`（NSIS。Tauri の CLI が取ってくる。ほかの Tauri のプロジェクトと同じ場所）。要らなくなったら、手で消す。
   - 頼む先で組んだ exe には、その PC のパスが残る。このアプリは配らないので、そのまま使う。配ることにしたら、配る exe は `-Local` で組む。
 - 秒（2026-12-31）: この PC では、最初のビルドが約 10 分、コードを直した後が約 4 分。頼むと、最初が 74 秒、直した後が約 40 秒。
-- 組むところと「ダウンロード」に置くところは、`app/build.ps1`（Windows の側の PowerShell）が行う。`build.sh` が呼ぶ。
+- **インストーラ**（2027-01-01。[docs/plans/installer.md](docs/plans/installer.md)）: `app/build.sh -Installer` で、組んだ exe を Tauri の NSIS のインストーラにまとめ、「ダウンロード」に `MiniGroove-<版>-setup.exe` を置く。MiniTone と同じ形。
+  - いまの利用者だけに入れる（管理者の権限は要らない）。入る先は `%LOCALAPPDATA%\MiniGroove`。スタートメニューにショートカットができる。設定の置き場（`com.github.akiraak.minigroove`）は、インストールしても同じ。
+  - **インストーラを動かすのと、アンインストールは、利用者が行う。エージェントは動かさない。**
+  - 配らない。自分の PC に入れるための物（GitHub のリリースには載せない）。
+  - まとめるのも、組んだ PC で行う（速い PC に頼んだら、速い PC で）。Tauri の CLI（バージョン 2）が要る。全体には入れず、`%LOCALAPPDATA%\minigroove-dev\tools` に入れる（無ければ、`app/build.ps1` が、まとめるときに入れる。最初の 1 回だけで、数分かかる。全体に入っているのはバージョン 1 で、ほかのプロジェクトの物）。
+  - まとめる所は、ソースを Windows の側（途中のファイルの置き場の `bundle-src`）に写してから行う。Tauri の CLI は、WSL のフォルダの上では、ファイルの見張りに失敗して止まる。
+  - exe は、Tauri の CLI が組むときと同じ形（`Cargo.toml` の `custom-protocol`）で、ふだんも組む。`app/build.sh` で組んだ exe を、そのままインストーラに入れる。
+- 組むところと、exe を置くところ、インストーラにまとめるところは、`app/build.ps1`（Windows の側の PowerShell）が行う。`build.sh` が呼ぶ。
 - ビルドの途中のファイルは、Windows の側の `%LOCALAPPDATA%\minigroove-dev` に置く（WSL のフォルダに置くと遅く、ファイルのロックで失敗しやすい）。
-- ビルドのスクリプトは、動いている MiniGroove を止めない。動いている exe は、名前を変えて `%LOCALAPPDATA%\minigroove-dev\replaced` に退けてから、新しい exe を置く。動いている方は、利用者がタスクトレイの Quit で終えて開き直すまで、古い版のまま。
+- ビルドのスクリプトは、動いている MiniGroove を止めない。動いている exe は、名前を変えて `%LOCALAPPDATA%\minigroove-dev\replaced` に退けてから、新しい exe を置く。動いている方は、利用者が `MiniGroove.exe` を開き直すまで、古い版のまま（開くと、古い方が終わって、新しい版が起動する）。
 
 同じ作者の Windows の音のアプリに、鳴る音の全部にかけるイコライザー [MiniTone](https://github.com/akiraak/minitone) と、Chrome のタブの音を大きくする拡張機能 [MiniGain](https://github.com/akiraak/minigain) がある。名前はそれに並べた。
 

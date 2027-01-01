@@ -2,7 +2,7 @@
 
 決まったジャンルの音楽を再生する、Windows のアプリ。作業中の BGM に使う。
 
-仕様に決めた物は、ひととおりできている。デザインどおりの画面で、ジャンルを選んで鳴らす。歯車を押すと、同じ窓の中でジャンルを足す・直す・消す・並べ替える。シャッフル、繰り返し、音量、タスクトレイ。窓の位置を覚え、二重には起動しない。仕様は [docs/plans/archive/decide-spec.md](docs/plans/archive/decide-spec.md)、画面のデザインは [docs/design/panel-1.html](docs/design/panel-1.html)、残っている物は [TODO.md](TODO.md)。
+仕様に決めた物は、ひととおりできている。デザインどおりの画面で、ジャンルを選んで鳴らす。歯車を押すと、同じ窓の中でジャンルを足す・直す・消す・並べ替える。シャッフル、繰り返し、音量、タスクトレイ。窓の位置を覚える。二重には動かない（動いているときに開くと、前の方が終わって、新しい方が起動する）。仕様は [docs/plans/archive/decide-spec.md](docs/plans/archive/decide-spec.md)、画面のデザインは [docs/design/panel-1.html](docs/design/panel-1.html)、残っている物は [TODO.md](TODO.md)。
 
 ## 作る物
 
@@ -14,7 +14,7 @@
 - アプリの中で YouTube にログインできる（いちばん下の行の Account。別の窓に、YouTube と Google 自身のページが出る）。Google は、ほかのアプリに埋め込まれたブラウザからのログインを認めないと書いているので、止められることがある。止められても、回避はしない。
 - Tauri 2（Rust と Web の画面）で作る。
 
-自分で使うために作っている。exe やインストーラは配っていない。
+自分で使うために作っている。exe やインストーラは配っていない（自分の PC に入れるためのインストーラは、`app/build.sh -Installer` で作れる）。
 
 ## プライバシー
 

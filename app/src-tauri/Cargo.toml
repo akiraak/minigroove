@@ -10,8 +10,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
-# 二重に起動しない（2 つめはすぐ終わり、動いている方の窓を出す）。
-tauri-plugin-single-instance = "2"
 # 窓の位置を覚える。
 tauri-plugin-window-state = "2"
 
@@ -19,6 +17,13 @@ tauri-plugin-window-state = "2"
 # WebView2 の設定（追跡防止）を、じかに変える。版は、Tauri（wry）が使っている物に合わせる。
 webview2-com = "0.39"
 windows-core = "0.62"
+# 二重に動かさない（新しく開いた方が、前から動いている方を終わらせる）ための、名前付きのミューテックスとイベント。
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
+[features]
+# Tauri の CLI が組むとき（インストーラ）と同じ形で、ふだんも組む。
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
 
 [profile.release]
 opt-level = "s"

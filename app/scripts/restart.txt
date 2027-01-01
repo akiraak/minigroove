@@ -2,12 +2,25 @@ sleep 8000
 note 起動し直す → ジャンルの一覧と窓の位置が残っている
 winstate
 eval JSON.stringify({ names: state.genres.map((g) => g.name), current: state.current, ps: player.getPlayerState(), len: (player.getPlaylist() || []).length })
-note × で窓を隠してから 2 つめを起動 → 2 つめはすぐ終わり、動いている方の窓が出て、続きが鳴る
+note 動いているときに 2 つめを起動 → 1 つめが終わり、2 つめの窓が、同じ位置に出て鳴る
+move 300 200
+sleep 500
+winstate
+second
+sleep 8000
+winstate
+eval JSON.stringify({ names: state.genres.map((g) => g.name), current: state.current, ps: player.getPlayerState(), windowVisible })
+note × で窓を隠してから、もう一度 → 隠れていた方が終わり、新しい方の窓が出て鳴る
 eval document.getElementById('win-close').click(); 'hidden'
 sleep 1500
 winstate
 second
-sleep 2500
+sleep 8000
+winstate
+eval JSON.stringify({ ps: player.getPlayerState(), windowVisible })
+note 続けてもう一度
+second
+sleep 8000
 winstate
 eval JSON.stringify({ ps: player.getPlayerState(), windowVisible })
 quit
