@@ -74,7 +74,7 @@
   - 頼む先に増える物: WSL の `~/.cache/minigroove-build/<頼んだ PC>/`、Windows の `%LOCALAPPDATA%\minigroove-dev\target-remote\<頼んだ PC>`（約 1.2 GB）、インストーラにまとめる道具の `%LOCALAPPDATA%\minigroove-dev\tools`（Tauri の CLI）と `%LOCALAPPDATA%\tauri`（NSIS。Tauri の CLI が取ってくる。ほかの Tauri のプロジェクトと同じ場所）。要らなくなったら、手で消す。
   - 頼む先で組んだ exe には、その PC のパスが残る。このアプリは配らないので、そのまま使う。配ることにしたら、配る exe は `-Local` で組む。
 - 秒（2026-12-31）: この PC では、最初のビルドが約 10 分、コードを直した後が約 4 分。頼むと、最初が 74 秒、直した後が約 40 秒。
-- **インストーラ**（2027-01-01。[docs/plans/installer.md](docs/plans/installer.md)）: `app/build.sh -Installer` で、組んだ exe を Tauri の NSIS のインストーラにまとめ、「ダウンロード」に `MiniGroove-<版>-setup.exe` を置く。MiniTone と同じ形。
+- **インストーラ**（2027-01-01。[docs/plans/archive/installer.md](docs/plans/archive/installer.md)。利用者が、この PC に入れた）: `app/build.sh -Installer` で、組んだ exe を Tauri の NSIS のインストーラにまとめ、「ダウンロード」に `MiniGroove-<版>-setup.exe` を置く。MiniTone と同じ形。
   - いまの利用者だけに入れる（管理者の権限は要らない）。入る先は `%LOCALAPPDATA%\MiniGroove`。スタートメニューにショートカットができる。設定の置き場（`com.github.akiraak.minigroove`）は、インストールしても同じ。
   - **インストーラを動かすのと、アンインストールは、利用者が行う。エージェントは動かさない。**
   - 配らない。自分の PC に入れるための物（GitHub のリリースには載せない）。
