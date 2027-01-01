@@ -50,18 +50,26 @@
 - `app/scripts/drive.ps1` が、アプリを起動して画面を自動で操作する（Windows の側の PowerShell。使い方はファイルの先頭）。音は消して動く。アプリの窓だけを絵に撮れる。本物のマウスの出来事も送れる。
 - **`-AppArgs '--profile test'` を付けて動かす。** 付けないと、利用者の設定（ジャンルの一覧など）を書き換える。付ければ、利用者の MiniGroove が動いている横で試せる。試し終わったら、`%LOCALAPPDATA%` と `%APPDATA%` の `com.github.akiraak.minigroove.test` を消す。
 - 手順のファイル: `app/scripts/smoke.txt`（ジャンルの切り替え・音量・最小化・鳴らせないとき）、`settings.txt`（設定）、`restart.txt`（`settings.txt` の後に動かす。起動し直したときに残っているか、2 つめがすぐ終わるか）。
-- 試す exe は、`build.ps1 -NoInstall` で作った物（`%LOCALAPPDATA%\minigroove-dev\target\release\MiniGroove.exe`）を使う。「ダウンロード」の exe は、確かめてから置き換える。
+- 試す exe は、`app/build.sh -NoInstall` で作った物（`%LOCALAPPDATA%\minigroove-dev\target\release\MiniGroove.exe`）を使う。「ダウンロード」の exe は、確かめてから置き換える。
 - 利用者の MiniGroove（「ダウンロード」の exe から動いている物）は止めない。止めるのは、自分が起動した物だけ。
 - アプリに `--log <ファイル>` を付けると、プレイヤーの出来事（準備ができた、どの動画が鳴り始めた、エラーの番号）がファイルに書かれる。
 - 自動では確かめられないこと（耳で聞く、タスクトレイを手で使う、本物のマウスでのドラッグ）は、利用者に頼む。確かめていないことは、確かめていないと書く。
 
 ## ビルド
 
-- 手元でのビルドは、Windows の側の PowerShell で `app/build.ps1` を動かす。WSL からは `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w app/build.ps1)"`（`/mnt/c` をカレントにして呼ぶ）。
-- できた exe（`MiniGroove.exe`）は、利用者の「ダウンロード」フォルダに置く（2026-12-31、利用者。エクスプローラーからすぐ開けるように。MiniTone と同じ）。同じ名前の前の exe は置き換える。`-NoInstall` を付けると、ビルドだけ行い、「ダウンロード」には置かない。
-- ビルドのスクリプトは、動いている MiniGroove を止めない。動いている exe は、名前を変えて `%LOCALAPPDATA%\minigroove-dev\replaced` に退けてから、新しい exe を置く。動いている方は、利用者がタスクトレイの Quit で終えて開き直すまで、古い版のまま。
+- ビルドは、WSL から `app/build.sh` を動かす。組んで、利用者の「ダウンロード」フォルダに `MiniGroove.exe` を置く（2026-12-31、利用者。エクスプローラーからすぐ開けるように。MiniTone と同じ）。同じ名前の前の exe は置き換える。
+  - `app/build.sh -NoInstall`: 組むだけ（「ダウンロード」には置かない。試すときに使う）。できた exe は `%LOCALAPPDATA%\minigroove-dev\target\release\MiniGroove.exe`
+  - `app/build.sh -Local`: 速い PC に頼む設定があっても、この PC で組む
+- **速い PC に頼める**（[docs/plans/archive/remote-build.md](docs/plans/archive/remote-build.md)）。頼む先と、運ぶ道具の場所は、PC ごとの値から読む: 環境変数か、リポジトリの直下の `.env`（git に入れない）の `MINIGROOVE_BUILD_HOST` と `MINIGROOVE_BUILD_TOOL`。どちらかが無ければ、この PC で組む。PC の名前と道具の場所は、リポジトリに書かない（`CLAUDE.local.md` に書く）。
+  - 頼む先に入れないときは、わけを出して止まる（黙ってこの PC で組まない）。この PC で組むなら `-Local`。
+  - 頼む先では `--locked` で組む。依存を変えた後（`Cargo.toml` を直した後）は、いちど `-Local` で組んで `Cargo.lock` を直す。
+  - 頼む先では、組むだけ。頼む先のクローン、動いているアプリ、「ダウンロード」には触らない。
+  - 頼む先に増える物: WSL の `~/.cache/minigroove-build/<頼んだ PC>/`、Windows の `%LOCALAPPDATA%\minigroove-dev\target-remote\<頼んだ PC>`（約 1.2 GB）。要らなくなったら、手で消す。
+  - 頼む先で組んだ exe には、その PC のパスが残る。このアプリは配らないので、そのまま使う。配ることにしたら、配る exe は `-Local` で組む。
+- 秒（2026-12-31）: この PC では、最初のビルドが約 10 分、コードを直した後が約 4 分。頼むと、最初が 74 秒、直した後が約 40 秒。
+- 組むところと「ダウンロード」に置くところは、`app/build.ps1`（Windows の側の PowerShell）が行う。`build.sh` が呼ぶ。
 - ビルドの途中のファイルは、Windows の側の `%LOCALAPPDATA%\minigroove-dev` に置く（WSL のフォルダに置くと遅く、ファイルのロックで失敗しやすい）。
-- 最初のビルドは約 10 分、コードを直した後は約 3 分 20 秒（2026-12-31）。速い PC に頼む仕組みは、まだ無い（`TODO.md` にタスクがある）。
+- ビルドのスクリプトは、動いている MiniGroove を止めない。動いている exe は、名前を変えて `%LOCALAPPDATA%\minigroove-dev\replaced` に退けてから、新しい exe を置く。動いている方は、利用者がタスクトレイの Quit で終えて開き直すまで、古い版のまま。
 
 同じ作者の Windows の音のアプリに、鳴る音の全部にかけるイコライザー [MiniTone](https://github.com/akiraak/minitone) と、Chrome のタブの音を大きくする拡張機能 [MiniGain](https://github.com/akiraak/minigain) がある。名前はそれに並べた。
 

@@ -1,8 +1,12 @@
-﻿# 画面のアプリ（Tauri 2）をビルドする。Windows 側の PowerShell で動かす。
-#   build.ps1              リリース版をビルドして、ユーザーの「ダウンロード」フォルダに MiniGroove.exe を置く
-#   build.ps1 -NoInstall   ビルドだけ行う（「ダウンロード」には置かない。試すときに使う）
+﻿# 画面のアプリ（Tauri 2）をビルドする。Windows 側の PowerShell で動く。ふだんは、WSL から app/build.sh が呼ぶ
+# （速い PC に頼むかどうかは、build.sh が決める）。
+#   build.ps1               リリース版をビルドして、ユーザーの「ダウンロード」フォルダに MiniGroove.exe を置く
+#   build.ps1 -NoInstall    ビルドだけ行う（「ダウンロード」には置かない。試すときに使う）
+#   build.ps1 -InstallOnly  ビルドはせず、前にできた exe（持ち帰った exe）を「ダウンロード」に置く
+#   -Locked                 Cargo.lock を書き変えない（頼まれて組むとき）
+#   -TargetName <名前>      途中のファイルの置き場所（%LOCALAPPDATA%\minigroove-dev の下）。既定は target
 # 動いている MiniGroove は止めない。
-param([switch]$NoInstall)
+param([switch]$NoInstall, [switch]$InstallOnly, [switch]$Locked, [string]$TargetName = 'target')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 
@@ -20,26 +24,36 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $stage = Join-Path $env:LOCALAPPDATA 'minigroove-dev'
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 # ビルドの出力は Windows 側に置く。WSL のフォルダに置くと遅く、ファイルのロックで失敗しやすい。
-$target = Join-Path $stage 'target'
-
-# cmd は UNC パス（WSL のフォルダ）をカレントにできないので、pushd で一時的にドライブを割り当てる。
-$bat = Join-Path $env:TEMP 'minigroove_app_build.bat'
-$lines = @(
-    '@echo off',
-    "pushd `"$root\src-tauri`" || exit /b 1",
-    "set CARGO_TARGET_DIR=$target",
-    'cargo build --release',
-    'set RESULT=%ERRORLEVEL%',
-    'popd',
-    'exit /b %RESULT%'
-)
-Set-Content -Path $bat -Value $lines -Encoding ASCII
-cmd.exe /d /c $bat
-$exit = $LASTEXITCODE
-Remove-Item $bat -ErrorAction SilentlyContinue
-if ($exit -ne 0) { throw "ビルドに失敗した（exit=$exit）。" }
-
+$target = Join-Path $stage $TargetName
 $built = Join-Path $target 'release\MiniGroove.exe'
+
+if (-not $InstallOnly) {
+    # ssh で入った先などでは cargo が PATH に無いことがあるので、無ければ場所で呼ぶ。
+    $cargo = (Get-Command cargo.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if (-not $cargo) { $cargo = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe' }
+    if (-not (Test-Path $cargo)) { throw 'cargo が見つからない。' }
+    $cargoArgs = 'build --release'
+    if ($Locked) { $cargoArgs += ' --locked' }
+
+    # cmd は UNC パス（WSL のフォルダ）をカレントにできないので、pushd で一時的にドライブを割り当てる。
+    $bat = Join-Path $env:TEMP 'minigroove_app_build.bat'
+    $lines = @(
+        '@echo off',
+        "pushd `"$root\src-tauri`" || exit /b 1",
+        "set CARGO_TARGET_DIR=$target",
+        "`"$cargo`" $cargoArgs",
+        'set RESULT=%ERRORLEVEL%',
+        'popd',
+        'exit /b %RESULT%'
+    )
+    Set-Content -Path $bat -Value $lines -Encoding ASCII
+    cmd.exe /d /c $bat
+    $exit = $LASTEXITCODE
+    Remove-Item $bat -ErrorAction SilentlyContinue
+    if ($exit -ne 0) { throw "ビルドに失敗した（exit=$exit）。" }
+}
+if (-not (Test-Path $built)) { throw "exe が無い: $built" }
+
 if ($NoInstall) {
     Get-Item $built | ForEach-Object { 'built: {0} ({1} bytes)' -f $_.FullName, $_.Length }
     exit 0
