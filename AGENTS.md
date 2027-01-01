@@ -17,7 +17,7 @@
 - **動き:** 起動したら窓を出し、前に選んでいたジャンルをすぐ鳴らす。Windows の自動起動は入れない（Windows の設定は変えない）。
 - **操作:** ジャンルの切り替え、シャッフル、繰り返し、音量の調整。窓の位置と大きさ・音量・前に選んだジャンルを覚える。
 - **作り方:** Tauri 2（Rust と Web の画面。中身は WebView2）。MiniTone と同じ。画面は素の HTML / CSS / JavaScript で書き、Node.js に依存しない。2026-12-31 に試作で、Tauri 2 の窓の中で YouTube の動画とプレイリストが鳴ることを確かめた（エラー 153 は出ない。結果は [docs/plans/archive/spike-youtube-embed.md](docs/plans/archive/spike-youtube-embed.md)）。
-- **作る順番:** 試作（済み） → 第 1 段（窓・プレイヤー・見本のジャンルの切り替え・シャッフル・繰り返し・音量・タスクトレイ。できた。[docs/plans/archive/stage-1.md](docs/plans/archive/stage-1.md)） → 利用者が使ってみる（「動いたので進めて」） → 第 2 段（設定の画面・窓の位置を覚える・二重に起動しない。できた。[docs/plans/stage-2.md](docs/plans/stage-2.md)）。
+- **作る順番:** 試作（済み） → 第 1 段（窓・プレイヤー・見本のジャンルの切り替え・シャッフル・繰り返し・音量・タスクトレイ。できた。[docs/plans/archive/stage-1.md](docs/plans/archive/stage-1.md)） → 利用者が使ってみる（「動いたので進めて」） → 第 2 段（設定の画面・窓の位置を覚える・二重に起動しない。できた。利用者が使って「問題ない」。[docs/plans/archive/stage-2.md](docs/plans/archive/stage-2.md)）。
 
 ## デザイン
 
