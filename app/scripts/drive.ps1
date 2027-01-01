@@ -10,8 +10,12 @@
 #   - WebView2 のデバッグ用の口（--remote-debugging-port）を開け、音を消して（--mute-audio）、アプリを起動する。
 #   - 手順のファイルを 1 行ずつ行う。
 #       sleep <ミリ秒>   待つ
-#       shot <名前>      アプリの窓だけを絵に撮る（OutDir の shot-<名前>.png）。画面のほかの所は撮らない
+#       shot <名前> [題の一部]  アプリの窓だけを絵に撮る（OutDir の shot-<名前>.png）。画面のほかの所は撮らない。
+#                        題の一部を付けると、その題の窓（アカウントの窓など）を撮る
 #       eval <式>        画面の中で JavaScript の式を動かし、結果を出す
+#       target <URL の一部>  eval / mouse の相手を、URL にその字を含むページか枠（YouTube の枠、アカウントの窓）に替える。
+#                        出てくるまで 15 秒待つ。target main で、アプリの画面に戻る
+#       close <題の一部>  その題の窓を、ふつうに閉じる（× を押したのと同じ）
 #       mouse <式>       式の結果（[[x, y], ...]。画面の中の座標）のとおりに、本物のマウスの出来事を送る。
 #                        1 点ならクリック、2 点以上なら最初の点で押し、順にたどって、最後の点で離す。
 #                        プレイヤー（YouTube の枠）の上の点では、出来事が画面のコードに届かない
@@ -39,6 +43,8 @@ public class W {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
   public delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
@@ -46,6 +52,13 @@ public class W {
     IntPtr found = IntPtr.Zero;
     EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); RECT r;
       if (p == pid && IsWindowVisible(h) && GetWindowRect(h, out r) && r.R - r.L > 300) { found = h; return false; } return true; }, IntPtr.Zero);
+    return found;
+  }
+  public static IntPtr FindTitle(uint pid, string text) {
+    IntPtr found = IntPtr.Zero;
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p);
+      if (p == pid && IsWindowVisible(h)) { var sb = new System.Text.StringBuilder(256); GetWindowText(h, sb, 256);
+        if (sb.ToString().Contains(text)) { found = h; return false; } } return true; }, IntPtr.Zero);
     return found;
   }
 }
@@ -101,6 +114,19 @@ function MousePath($ws, $expr) {
   Mouse $ws 'mouseReleased' $x $y 0
   return "mouse " + (($points | ForEach-Object { '({0:0},{1:0})' -f $_[0], $_[1] }) -join ' -> ')
 }
+# URL に $like を含むページか枠につなぐ。出てくるまで待つ。
+function CdpConnect($like, $tries) {
+  $target = $null
+  for ($i = 0; $i -lt $tries -and -not $target; $i++) {
+    try { $target = (Invoke-RestMethod "http://127.0.0.1:$Port/json") | Where-Object { ($_.type -eq 'page' -or $_.type -eq 'iframe') -and $_.url -like $like } | Select-Object -First 1 } catch { }
+    if (-not $target) { Start-Sleep -Milliseconds 250 }
+  }
+  if (-not $target) { return $null }
+  $ws = New-Object Net.WebSockets.ClientWebSocket
+  $ws.ConnectAsync([Uri]$target.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait()
+  return $ws
+}
+$mainUrl = 'https://tauri.localhost/*'
 $log = Join-Path $OutDir 'app.log'
 Remove-Item $log -ErrorAction SilentlyContinue
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=$Port --mute-audio"
@@ -113,20 +139,27 @@ if ($h -eq [IntPtr]::Zero) { $p.Refresh(); if (-not $p.HasExited) { Stop-Process
 "window visible after $($sw.ElapsedMilliseconds) ms"
 $ws = $null
 try {
-  $target = $null
-  for ($i = 0; $i -lt 40 -and -not $target; $i++) {
-    try { $target = (Invoke-RestMethod "http://127.0.0.1:$Port/json") | Where-Object { $_.type -eq 'page' -and $_.url -like 'https://tauri.localhost/*' } | Select-Object -First 1 } catch { }
-    if (-not $target) { Start-Sleep -Milliseconds 250 }
-  }
-  if (-not $target) { throw 'CDP target not found' }
-  $ws = New-Object Net.WebSockets.ClientWebSocket
-  $ws.ConnectAsync([Uri]$target.webSocketDebuggerUrl, [Threading.CancellationToken]::None).Wait()
+  $ws = CdpConnect $mainUrl 40
+  if (-not $ws) { throw 'CDP target not found' }
   foreach ($line in (Get-Content -Path $Steps -Encoding UTF8)) {
     if (-not $line.Trim()) { continue }
     $cmd, $rest = $line -split ' ', 2
     switch ($cmd) {
       'sleep'   { Start-Sleep -Milliseconds ([int]$rest) }
-      'shot'    { Shot $h (Join-Path $OutDir "shot-$rest.png") }
+      'shot'    {
+        $name, $title = $rest -split ' ', 2
+        $wh = if ($title) { [W]::FindTitle([uint32]$p.Id, $title) } else { $h }
+        if ($wh -eq [IntPtr]::Zero) { "shot: window not found ($title)" } else { Shot $wh (Join-Path $OutDir "shot-$name.png") }
+      }
+      'target'  {
+        $like = if ($rest -eq 'main') { $mainUrl } else { "*$rest*" }
+        $next = CdpConnect $like 60
+        if ($next) { $ws.Dispose(); $ws = $next; "target $rest" } else { "target not found: $rest" }
+      }
+      'close'   {
+        $wh = [W]::FindTitle([uint32]$p.Id, $rest)
+        if ($wh -eq [IntPtr]::Zero) { "close: window not found ($rest)" } else { [void][W]::PostMessage($wh, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); "closed $rest" }
+      }
       'eval'    { "eval> " + (CdpEval $ws $rest) }
       'mouse'   { MousePath $ws $rest }
       'hover'   { $pt = ConvertFrom-Json ((CdpCall $ws 'Runtime.evaluate' @{ expression = "JSON.stringify($rest)"; returnByValue = $true }).result.result.value); Mouse $ws 'mouseMoved' $pt[0] $pt[1] 0; 'hover ({0:0},{1:0})' -f $pt[0], $pt[1] }

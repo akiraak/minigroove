@@ -728,11 +728,23 @@ document.getElementById('link-privacy').addEventListener('click', (event) => {
   invoke('open_link', { which: 'privacy' });
 });
 
+// YouTube のアカウントの窓（ログイン・ログアウト）を出す。出すのは、YouTube と Google 自身のページ。
+document.getElementById('link-account').addEventListener('click', (event) => {
+  event.preventDefault();
+  invoke('open_account').catch((error) => debug(`account window failed: ${error}`));
+});
+
 // 右クリックのメニュー（WebView の既定の物）は出さない。入力の欄だけは、貼り付けのために出す。
 document.addEventListener('contextmenu', (event) => { if (!event.target.closest('input')) event.preventDefault(); });
 
 listen('window-visible', (event) => onWindowVisible(Boolean(event.payload)));
 listen('select-genre', (event) => selectGenre(Number(event.payload)));
+// アカウントの窓が閉じた。ログインの状態が変わったかもしれないときは、プレイヤーを作り直す
+// （作り直すまで、プレイヤーは前の状態のまま）。曲は、選んであるジャンルの最初からになる。
+listen('account-closed', (event) => {
+  debug(`account window closed changed=${event.payload}`);
+  if (event.payload && state.genres.length) selectGenre(state.current);
+});
 
 renderPresets();
 renderToggles();

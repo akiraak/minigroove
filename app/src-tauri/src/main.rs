@@ -1,7 +1,7 @@
 // MiniGroove: 決まったジャンルの YouTube のプレイリストを、小さい窓の中の公式の埋め込みプレイヤーで鳴らす。
 //
 // Rust の側がすること: 枠の無い窓、タスクトレイ、窓を隠す・出すときの知らせ、リンクを既定のブラウザで開く、
-// 窓の位置を覚える、二重に起動しない。
+// 窓の位置を覚える、二重に起動しない、YouTube のアカウントの窓（ログイン・ログアウト）。
 // 画面（app/ui）がすること: プレイヤー、ジャンルの切り替えと設定、シャッフル・繰り返し・音量。
 //
 // 引数（開発のときだけ使う）:
@@ -14,7 +14,8 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::Write;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -28,18 +29,32 @@ use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 const EVENT_WINDOW_VISIBLE: &str = "window-visible";
 /// タスクトレイのメニューでジャンルが選ばれたことを、画面へ知らせる出来事の名前。
 const EVENT_SELECT_GENRE: &str = "select-genre";
+/// アカウントの窓が閉じたことを、画面へ知らせる出来事の名前。付ける値は、ログインの状態が変わったかもしれないか
+/// （変わったかもしれなければ、画面はプレイヤーを作り直す）。
+const EVENT_ACCOUNT_CLOSED: &str = "account-closed";
+/// アカウントの窓の名前と、最初に開くページ。ログインしていなければ、YouTube が Google のログインのページへ送る。
+/// ログインしていれば、YouTube のアカウントのページが出る（ログアウトは、右上の絵から）。
+const ACCOUNT_WINDOW: &str = "account";
+const ACCOUNT_URL: &str = "https://www.youtube.com/account";
 
 struct DebugLog(Mutex<Option<File>>);
 
-/// 画面から来た 1 行を、--log のファイルに書く。--log が無ければ、何もしない。
-#[tauri::command]
-fn debug_log(log: State<DebugLog>, line: String) {
-    if let Ok(mut guard) = log.0.lock() {
-        if let Some(file) = guard.as_mut() {
-            let _ = writeln!(file, "{line}");
-            let _ = file.flush();
+impl DebugLog {
+    /// 1 行を、--log のファイルに書く。--log が無ければ、何もしない。
+    fn write(&self, line: &str) {
+        if let Ok(mut guard) = self.0.lock() {
+            if let Some(file) = guard.as_mut() {
+                let _ = writeln!(file, "{line}");
+                let _ = file.flush();
+            }
         }
     }
+}
+
+/// 画面から来た 1 行を、--log のファイルに書く。
+#[tauri::command]
+fn debug_log(log: State<DebugLog>, line: String) {
+    log.write(&line);
 }
 
 /// 決まったリンクを、既定のブラウザで開く。画面から好きな URL を渡せないように、名前で選ぶ。
@@ -52,6 +67,91 @@ fn open_link(which: String) {
     };
     let _ = std::process::Command::new("explorer.exe").arg(url).spawn();
 }
+
+/// YouTube のアカウントの窓を出す。アプリの中で YouTube にログイン・ログアウトするための窓で、
+/// 出すのは YouTube と Google 自身のページ。アプリは、入れた字にも Cookie にも触らない。
+/// ここでログインすると、同じ置き場を使うメインの窓の埋め込みプレイヤーも、ログインした状態になる
+/// （有料会員なら、その会員として再生される）。
+///
+/// Google は、ほかのアプリに埋め込まれたブラウザからのログインを認めないと書いている
+/// （docs/plans/archive/premium-ads.md）。止められたら、そこまで。User-Agent を変えるなどの回避はしない。
+///
+/// async にしてある: Windows では、ふつうの（同期の）コマンドの中で窓を作ると、固まる。
+#[tauri::command]
+async fn open_account(app: AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window(ACCOUNT_WINDOW) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    // Google のログイン・ログアウトのページを通ったら、ログインの状態が変わったかもしれないと見なす。
+    // Cookie の中身は読まない。
+    let touched = Arc::new(AtomicBool::new(false));
+    let seen = touched.clone();
+    let url = ACCOUNT_URL.parse().map_err(|_| "bad url".to_string())?;
+    let window = WebviewWindowBuilder::new(&app, ACCOUNT_WINDOW, WebviewUrl::External(url))
+        .title("YouTube account - MiniGroove")
+        .inner_size(520.0, 720.0)
+        .min_inner_size(400.0, 480.0)
+        .center()
+        .on_navigation(move |url| {
+            // accounts.google.com（国ごとの名前もある）と、YouTube へ写すときの accounts.youtube.com。
+            if url.host_str().is_some_and(|host| host.starts_with("accounts.")) {
+                seen.store(true, Ordering::Relaxed);
+            }
+            // 開くのは、https のページだけ。
+            url.scheme() == "https" || url.as_str() == "about:blank"
+        })
+        .build()
+        .map_err(|e| e.to_string())?;
+    app.state::<DebugLog>().write("account window opened");
+
+    let handle = app.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::Destroyed = event {
+            let changed = touched.load(Ordering::Relaxed);
+            handle.state::<DebugLog>().write(&format!("account window closed changed={changed}"));
+            let _ = handle.emit(EVENT_ACCOUNT_CLOSED, changed);
+        }
+    });
+    Ok(())
+}
+
+/// このアプリの WebView の追跡防止（Edge の Tracking prevention）を切る。
+///
+/// 既定（Balanced）のままだと、アプリの窓（tauri.localhost）の中の YouTube の枠は、youtube.com の Cookie を
+/// 使えない（区切られた Cookie だけになる）。アカウントの窓でログインしても、プレイヤーはログインしていないまま
+/// になる（2027-01-01 に確かめた。AGENTS.md の「アプリの作り」）。
+/// 切るのは、このアプリの WebView の置き場の中だけ。Edge や Windows の設定は変えない。
+/// このアプリが開くのは、YouTube と Google のページだけ。
+#[cfg(windows)]
+fn allow_embedded_cookies(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Profile3, ICoreWebView2_13, COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_NONE,
+    };
+    use windows_core::Interface;
+
+    let handle = window.app_handle().clone();
+    let _ = window.with_webview(move |webview| {
+        let result = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.cast::<ICoreWebView2_13>())
+                .and_then(|core| core.Profile())
+                .and_then(|profile| profile.cast::<ICoreWebView2Profile3>())
+                .and_then(|profile| profile.SetPreferredTrackingPreventionLevel(COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_NONE))
+        };
+        handle.state::<DebugLog>().write(&match result {
+            Ok(()) => "tracking prevention: off".to_string(),
+            Err(e) => format!("tracking prevention: could not turn off ({e})"),
+        });
+    });
+}
+
+#[cfg(not(windows))]
+fn allow_embedded_cookies(_window: &tauri::WebviewWindow) {}
 
 /// アプリを終える。画面のボタンには付けない（終わるのは、タスクトレイの Quit）。
 /// 動きを確かめる道具（app/scripts/drive.ps1）が、ふつうの終わり方をさせるために呼ぶ。
@@ -121,9 +221,15 @@ fn main() {
             show_main_window(app);
         }))
         // 窓の位置を覚える（大きさは変えられないので、位置だけ）。
-        .plugin(tauri_plugin_window_state::Builder::default().with_state_flags(StateFlags::POSITION).build())
+        // アカウントの窓は覚えない（いつも画面のまんなかに出す）。
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::POSITION)
+                .with_denylist(&[ACCOUNT_WINDOW])
+                .build(),
+        )
         .manage(DebugLog(Mutex::new(log)))
-        .invoke_handler(tauri::generate_handler![debug_log, open_link, quit_app, set_tray_genres])
+        .invoke_handler(tauri::generate_handler![debug_log, open_link, open_account, quit_app, set_tray_genres])
         .setup(|app| {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("MiniGroove")
@@ -147,6 +253,8 @@ fn main() {
                     }
                 })
                 .build()?;
+            // YouTube の枠が、ログインの Cookie を使えるようにする（枠が作られる前に行う）。
+            allow_embedded_cookies(&window);
 
             // 閉じる操作（Alt+F4 など）では終わらず、窓を隠してタスクトレイに残る。終わるのは、メニューの Quit。
             // 最小化されたとき・戻ったときも、画面へ知らせる。

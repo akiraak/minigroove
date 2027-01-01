@@ -1,0 +1,42 @@
+sleep 9000
+note 起動してすぐ: YouTube の枠が、区切られていない Cookie を使える（追跡防止を切ってある）
+target youtube.com/embed
+eval document.hasStorageAccess()
+target main
+shot 1-start
+eval JSON.stringify({ ps: player.getPlayerState(), gen: generation, link: document.getElementById('link-account').textContent })
+note Account を押す（本物のクリック）→ アカウントの窓が出る。曲は止まらない
+mouse (() => { const r = document.getElementById('link-account').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()
+sleep 8000
+eval JSON.stringify({ ps: player.getPlayerState(), gen: generation })
+shot 2-account YouTube account
+note ログインしていないので、Google のログインのページに送られている
+target accounts.
+eval JSON.stringify({ host: location.host, path: location.pathname, tauri: typeof window.__TAURI__ })
+note アカウントの窓のページからは、アプリの命令を呼べない（呼べたら、アプリが終わってしまう）
+eval window.__TAURI__ ? window.__TAURI__.core.invoke('quit_app').then(() => 'CALLED', (e) => 'refused: ' + e) : 'no __TAURI__'
+note 窓の中で youtube.com を開き、目印の Cookie を付ける（ログインの Cookie の代わり。SameSite=None で、区切られていない）
+eval location.href = 'https://www.youtube.com/'; 'navigating'
+sleep 7000
+eval document.cookie = 'mg_probe=1; domain=.youtube.com; path=/; Secure; SameSite=None; max-age=900'; JSON.stringify({ host: location.host, probe: document.cookie.includes('mg_probe') })
+note アカウントの窓を閉じる → プレイヤーが作り直され（gen が増える）、目印の Cookie が枠に届く
+target main
+close YouTube account
+sleep 10000
+eval JSON.stringify({ ps: player.getPlayerState(), gen: generation, title: player.getVideoData().title })
+target youtube.com/embed
+eval document.hasStorageAccess().then((a) => JSON.stringify({ hasStorageAccess: a, probe: document.cookie.includes('mg_probe') }))
+target main
+note Account を 2 回押しても、窓は 1 つ
+eval document.getElementById('link-account').click(); 'clicked'
+sleep 6000
+eval document.getElementById('link-account').click(); 'clicked again'
+sleep 2000
+shot 3-account-again YouTube account
+close YouTube account
+sleep 1500
+close YouTube account
+sleep 8000
+eval JSON.stringify({ ps: player.getPlayerState(), gen: generation })
+note ふつうに終わる
+quit
