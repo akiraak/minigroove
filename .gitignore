@@ -18,6 +18,7 @@ CLAUDE.local.md
 
 # ビルドの途中のファイル
 target/
+app/src-tauri/gen/schemas/
 node_modules/
 dist/
 

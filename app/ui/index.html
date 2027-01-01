@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MiniGroove</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 題の帯。ここをつかむと、窓を動かせる。 -->
+  <header class="bar" data-tauri-drag-region>
+    <span data-tauri-drag-region>MINIGROOVE</span>
+    <div class="winctl">
+      <button id="win-min" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"/></svg></button>
+      <button id="win-close" title="Close to tray" aria-label="Close to tray"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 2 8 8M10 2l-8 8"/></svg></button>
+    </div>
+  </header>
+
+  <main class="body">
+    <!-- YouTube のプレイヤー。200×200 px 以上。角を丸めない。上に何も重ねない。 -->
+    <div class="screen">
+      <div id="player"></div>
+      <!-- ジャンルが 1 つも無いときだけ出す。プレイヤーは置かない。 -->
+      <div class="blank"><b>No genres yet</b><span>Add a genre to start the music.</span></div>
+    </div>
+    <div class="side">
+      <div class="presets" id="presets" aria-label="Genres"></div>
+      <!-- 設定のときと、ジャンルが 1 つも無いときだけ出す。 -->
+      <button class="preset add" id="add-genre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>ADD GENRE</button>
+    </div>
+  </main>
+
+  <div class="foot" id="foot-controls">
+    <button class="key" id="shuffle" title="Shuffle" aria-label="Shuffle" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3c2.2 0 3.4 1.1 4.6 3l2.8 4c1.2 1.9 2.4 3 4.6 3h3"/><path d="M3 17h3c1.4 0 2.4-.5 3.3-1.4"/><path d="M14.7 8.4C15.6 7.5 16.6 7 18 7h3"/><path d="M18.5 4.5 21 7l-2.5 2.5"/><path d="M18.5 14.5 21 17l-2.5 2.5"/></svg>
+    </button>
+    <button class="key" id="repeat" title="Repeat" aria-label="Repeat" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2.5 3 3-3 3"/><path d="M4 11.5v-2a4 4 0 0 1 4-4h12"/><path d="m7 21.5-3-3 3-3"/><path d="M20 12.5v2a4 4 0 0 1-4 4H4"/></svg>
+    </button>
+    <div class="vol">
+      VOLUME
+      <div class="knob" id="knob" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="Volume (drag up or down, or use the wheel)"></div>
+      <b id="volume-text">50%</b>
+    </div>
+    <!-- 設定（ジャンルを足す・直す・消す・並べ替える）。押すと、右の一覧が直す形に変わる。 -->
+    <button class="gear" id="settings" title="Settings" aria-label="Settings" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" stroke-width="3" stroke-dasharray="3.14 3.14" stroke-linecap="butt"/><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="2"/></svg>
+    </button>
+  </div>
+
+  <!-- ジャンルを足す・直すとき: 下の帯が、名前と URL の欄に変わる。プレイヤーは隠さない。 -->
+  <form class="foot form" id="foot-form" autocomplete="off" hidden>
+    <label class="field">NAME<input id="form-name" type="text" maxlength="40" spellcheck="false"></label>
+    <label class="field grow">YOUTUBE URL<input id="form-url" type="text" maxlength="300" spellcheck="false" placeholder="https://www.youtube.com/playlist?list=…"></label>
+    <button class="btn go" type="submit">SAVE</button>
+    <button class="btn" type="button" id="form-cancel">CANCEL</button>
+  </form>
+
+  <footer class="legal">
+    <span>Music from YouTube · <a href="#" id="link-terms">YouTube Terms of Service</a> · <a href="#" id="link-privacy" title="MiniGroove itself collects nothing and sends nothing. The YouTube player is covered by the Google Privacy Policy (opens in your browser).">Privacy</a></span>
+    <span class="status" id="status" role="status"></span>
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>

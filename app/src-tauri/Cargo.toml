@@ -1,0 +1,21 @@
+[package]
+name = "minigroove"
+version = "0.0.1"
+description = "MiniGroove: plays YouTube playlists by genre in a small window"
+license = "MIT"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+# 二重に起動しない（2 つめはすぐ終わり、動いている方の窓を出す）。
+tauri-plugin-single-instance = "2"
+# 窓の位置を覚える。
+tauri-plugin-window-state = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

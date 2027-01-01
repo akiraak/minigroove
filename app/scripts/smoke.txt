@@ -1,0 +1,54 @@
+sleep 8000
+note 起動してすぐ
+shot 1-start
+eval JSON.stringify({on:[...document.querySelectorAll('.preset.on .name')].map(e=>e.textContent), status:el.status.textContent, shuffle:el.shuffle.classList.contains('on'), repeat:el.repeat.classList.contains('on'), vol:el.volumeText.textContent, ps:player.getPlayerState(), t:Math.round(player.getCurrentTime()), len:(player.getPlaylist()||[]).length, title:player.getVideoData().title})
+note ジャンルを順に切り替える
+eval document.querySelectorAll('.preset')[1].click(); 'clicked 1'
+sleep 7000
+eval JSON.stringify({on:document.querySelector('.preset.on .name').textContent, ps:player.getPlayerState(), len:(player.getPlaylist()||[]).length, title:player.getVideoData().title})
+eval document.querySelectorAll('.preset')[2].click(); 'clicked 2'
+sleep 7000
+shot 2-classic
+eval JSON.stringify({on:document.querySelector('.preset.on .name').textContent, ps:player.getPlayerState(), len:(player.getPlaylist()||[]).length, title:player.getVideoData().title})
+eval document.querySelectorAll('.preset')[3].click(); 'clicked 3'
+sleep 7000
+eval JSON.stringify({on:document.querySelector('.preset.on .name').textContent, ps:player.getPlayerState(), len:(player.getPlaylist()||[]).length, title:player.getVideoData().title})
+eval document.querySelectorAll('.preset')[4].click(); 'clicked 4'
+sleep 7000
+eval JSON.stringify({on:document.querySelector('.preset.on .name').textContent, ps:player.getPlayerState(), len:(player.getPlaylist()||[]).length, title:player.getVideoData().title})
+note 音量を下げる（PageDown 2 回 → 30%）
+eval el.knob.dispatchEvent(new KeyboardEvent('keydown',{key:'PageDown'})); el.knob.dispatchEvent(new KeyboardEvent('keydown',{key:'PageDown'})); el.volumeText.textContent
+sleep 2500
+eval JSON.stringify({vol:el.volumeText.textContent, playerVol:player.getVolume(), angle:el.knob.style.getPropertyValue('--angle')})
+note 最小化すると止まり、戻すと続きが鳴る
+min
+sleep 2000
+eval JSON.stringify({ps:player.getPlayerState(), resumeOnShow, windowVisible})
+restore
+sleep 3000
+eval JSON.stringify({ps:player.getPlayerState(), resumeOnShow, windowVisible})
+note シャッフルと繰り返しを切ってから、ジャズに戻す（先頭の曲から始まるはず）
+eval el.shuffle.click(); el.repeat.click(); JSON.stringify({shuffle:el.shuffle.classList.contains('on'), repeat:el.repeat.classList.contains('on')})
+eval document.querySelectorAll('.preset')[0].click(); 'clicked 0'
+sleep 7000
+shot 3-toggles-off
+eval JSON.stringify({on:document.querySelector('.preset.on .name').textContent, ps:player.getPlayerState(), idx:player.getPlaylistIndex(), video:player.getVideoData().video_id, first:(player.getPlaylist()||[])[0], vol:player.getVolume()})
+note YouTube でない URL のジャンル（前の曲は止まるはず）
+eval state.genres.push({name:'Not YouTube', url:'https://example.com/x'}); selectGenre(5); JSON.stringify({status:el.status.textContent, bad:document.querySelectorAll('.preset.bad').length, player:player===null, iframe:!!document.querySelector('iframe')})
+shot 4-bad-url
+note 無いプレイリストのジャンル（20 秒待つ）
+eval state.genres.push({name:'Missing playlist', url:'https://www.youtube.com/playlist?list=PLxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}); selectGenre(6); 'selected'
+sleep 22000
+eval JSON.stringify({status:el.status.textContent, bad:[...document.querySelectorAll('.preset.bad .name')].map(e=>e.textContent), ps:playerReady ? player.getPlayerState() : 'not ready'})
+shot 5-missing
+note 鳴るジャンルに戻すと、赤いランプと知らせが消える
+eval selectGenre(3); 'selected'
+sleep 7000
+eval JSON.stringify({status:el.status.textContent, bad:document.querySelectorAll('.preset.bad').length, ps:player.getPlayerState(), title:player.getVideoData().title})
+note × を押すと、窓が隠れて止まる。アプリは終わらない
+eval document.getElementById('win-close').click(); 'clicked'
+sleep 2000
+winstate
+eval JSON.stringify({ps:player.getPlayerState(), resumeOnShow, windowVisible})
+note ふつうに終わる
+quit

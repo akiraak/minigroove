@@ -1,0 +1,98 @@
+sleep 8000
+eval window.c = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }; window.cs = (e) => { e.scrollIntoView({ block: 'nearest' }); return c(e); }; window.rows = () => [...el.presets.children]; window.names = () => state.genres.map((g) => g.name); window.snap = () => JSON.stringify({ names: names(), current: state.current, gen: generation, ps: playerReady ? player.getPlayerState() : null, len: playerReady ? (player.getPlaylist() || []).length : null, status: el.status.textContent }); snap()
+note 歯車を押す（本物のクリック）→ 右の一覧が直す形になる
+mouse cs(el.settings)
+sleep 300
+shot 1-settings
+eval JSON.stringify({ editing: document.body.classList.contains('editing'), rows: document.querySelectorAll('.preset.edit').length, add: getComputedStyle(el.addGenre).display, gearOn: el.settings.classList.contains('on') })
+note ADD GENRE → 下の帯が欄に変わる。名前が空・YouTube でない URL は保存されない
+mouse cs(el.addGenre)
+sleep 300
+eval JSON.stringify({ form: !el.footForm.hidden, controls: !el.footControls.hidden, focus: document.activeElement.id })
+eval el.footForm.requestSubmit(); JSON.stringify({ status: el.status.textContent, n: state.genres.length })
+eval el.formName.value = 'Rain'; el.formUrl.value = 'https://example.com/playlist?list=abc'; el.footForm.requestSubmit(); JSON.stringify({ status: el.status.textContent, n: state.genres.length, form: !el.footForm.hidden })
+shot 2-form-error
+note 正しい URL（youtu.be の動画）を入れて SAVE → 6 個になる。曲は止まらない（gen が変わらない）
+eval el.formUrl.value = 'https://youtu.be/mnG3hEzj3QI'; el.formUrl.dispatchEvent(new Event('input')); el.status.textContent
+mouse cs(el.footForm.querySelector('.btn.go'))
+sleep 300
+eval snap()
+eval JSON.stringify({ form: !el.footForm.hidden, controls: !el.footControls.hidden, saved: JSON.parse(localStorage.getItem('minigroove.v1')).genres.length })
+note 鉛筆 → 名前だけ直す。曲は止まらない
+mouse cs(rows()[5].querySelectorAll('.mini')[0])
+sleep 300
+eval JSON.stringify({ name: el.formName.value, url: el.formUrl.value, target: rows()[5].classList.contains('target') })
+shot 3-form-edit
+eval el.formName.value = 'Rain Jazz'; el.footForm.requestSubmit(); snap()
+note つまみにフォーカスして、上の矢印 2 回 → Rain Jazz が 4 番めに上がる
+eval rows()[5].querySelector('.grip').focus(); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); JSON.stringify({ names: names(), focusRow: rows().indexOf(document.activeElement.closest('.preset')) })
+note つまみを本物のマウスでドラッグ: 先頭のジャズ（鳴っている）を 3 番めへ。曲は止まらない
+eval el.presets.scrollTop = 6; 'scrolled a little'
+mouse [c(rows()[0].querySelector('.grip')), c(rows()[1]), c(rows()[2])]
+sleep 300
+eval snap()
+eval JSON.stringify({ onRow: rows().findIndex((r) => r.classList.contains('on')), dragging: document.querySelectorAll('.dragging').length, saved: JSON.parse(localStorage.getItem('minigroove.v1')).genres.map((g) => g.name) })
+shot 4-reordered
+note ドラッグの途中でプレイヤーの上へ出て、そこで離す（「離した」が届かない）→ 動かした分は保存されていて、ポインタが戻ると終わる
+eval el.presets.scrollTop = 0; 'top'
+mouse [c(rows()[2].querySelector('.grip')), c(rows()[1]), [200, c(rows()[1])[1]]]
+sleep 300
+eval JSON.stringify({ names: names(), dragging: document.querySelectorAll('.dragging').length, saved: JSON.parse(localStorage.getItem('minigroove.v1')).genres.map((g) => g.name) })
+hover c(rows()[3])
+sleep 300
+eval JSON.stringify({ names: names(), dragging: document.querySelectorAll('.dragging').length, current: state.current, gen: generation })
+note 音量のツマミを本物のマウスで上へ 20 px → 70%
+mouse [c(el.knob), [c(el.knob)[0], c(el.knob)[1] - 20]]
+sleep 300
+eval JSON.stringify({ vol: el.volumeText.textContent, playerVol: player.getVolume(), draggingKnob })
+note × → 「Delete?」が出る。NO でやめる
+mouse cs(rows()[0].querySelectorAll('.mini')[1])
+sleep 300
+shot 5-confirm
+eval JSON.stringify({ confirmRow: rows()[0].textContent, n: state.genres.length })
+mouse cs(rows()[0].querySelectorAll('.word')[1])
+sleep 200
+eval JSON.stringify({ confirm: document.querySelectorAll('.confirm').length, n: state.genres.length })
+note × → YES で消す（鳴っていないジャンル）。曲は止まらない
+mouse cs(rows()[0].querySelectorAll('.mini')[1])
+sleep 200
+mouse cs(rows()[0].querySelectorAll('.word')[0])
+sleep 300
+eval snap()
+note 鳴っているジャンル（ジャズ）を消す → 同じ場所の次のジャンルが鳴る（gen が増える）
+eval rows()[state.current].querySelectorAll('.mini')[1].click(); rows()[state.current].querySelector('.word.danger').click(); snap()
+sleep 7000
+eval snap()
+eval player.getVideoData().title
+note Esc で設定を終える → ふだんの一覧に戻る。Rain Jazz（動画 1 本）を選ぶ
+eval document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); JSON.stringify({ editing: document.body.classList.contains('editing'), presets: [...document.querySelectorAll('.preset .name')].map((e) => e.textContent), add: getComputedStyle(el.addGenre).display })
+mouse cs(rows()[names().indexOf('Rain Jazz')])
+sleep 7000
+eval snap()
+eval JSON.stringify({ video: player.getVideoData().video_id, source })
+note 鳴っているジャンルの URL を直す（https:// を省いたプレイリスト）→ 鳴らし直す
+mouse cs(el.settings)
+sleep 200
+eval rows()[state.current].querySelectorAll('.mini')[0].click(); el.formUrl.value = 'youtube.com/playlist?list=PL4rMRYQqgMzcit8CCszjyRuHK1Ijh7xUA'; el.footForm.requestSubmit(); snap()
+sleep 7000
+eval snap()
+note Esc: 欄を閉じる → 設定を終える、の順
+eval el.addGenre.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); const a = { form: !el.footForm.hidden, editing: document.body.classList.contains('editing') }; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); JSON.stringify({ afterFirst: a, afterSecond: { editing: document.body.classList.contains('editing') } })
+note 全部消す → プレイヤーを置かず、足すように促す
+eval el.settings.click(); while (state.genres.length) { rows()[0].querySelectorAll('.mini')[1].click(); rows()[0].querySelector('.word.danger').click(); } el.settings.click(); snap()
+sleep 500
+shot 6-empty
+eval JSON.stringify({ empty: document.body.classList.contains('empty'), iframe: !!document.querySelector('iframe'), blank: getComputedStyle(document.querySelector('.blank')).display, add: getComputedStyle(el.addGenre).display, none: el.presets.textContent, saved: localStorage.getItem('minigroove.v1') })
+note 空の所から 1 つ足す → すぐ鳴る
+mouse cs(el.addGenre)
+sleep 200
+eval el.formName.value = 'クラシック'; el.formUrl.value = 'https://www.youtube.com/playlist?list=PLcGkkXtask_eI44NtdwwcJ2Zxh1miU9Qh'; el.footForm.requestSubmit(); snap()
+sleep 7000
+eval snap()
+eval el.addGenre.click(); el.formName.value = 'ボサノバ & カフェ'; el.formUrl.value = 'https://www.youtube.com/watch?v=mnG3hEzj3QI&list=PL4rMRYQqgMzcit8CCszjyRuHK1Ijh7xUA'; el.footForm.requestSubmit(); snap()
+shot 7-after
+note 窓を動かして、ふつうに終わる
+move 300 200
+sleep 500
+winstate
+quit
