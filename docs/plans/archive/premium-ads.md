@@ -33,7 +33,7 @@ MiniGroove は、窓の中の YouTube の公式の埋め込みプレイヤーで
 
 ## 決まったこと（2027-01-01）
 
-利用者が、下の「取れる案」から **案 3（アプリの中でログインする）** を選んだ。作った物と確かめた結果は [youtube-account.md](../youtube-account.md)（済んだら [archive/youtube-account.md](youtube-account.md)）。
+利用者が、下の「取れる案」から **案 3（アプリの中でログインする）** を選んだ。作った物と確かめた結果は [youtube-account.md](youtube-account.md)。
 
 下の「2. できるのか」の (b) に書いた「Cookie が枠に届かない」は、追跡防止が既定のままのときの話。追跡防止を切れば届くことを、2027-01-01 に確かめた（同じ文書）。
 
